@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { resolveImageUrl } from "../utils/api.js";
 
 function createInitialPositions(artworks) {
   return artworks.reduce((acc, art) => {
@@ -17,6 +18,23 @@ export default function DeskScatterView({ artworks, onInspect, onTap }) {
   const [topZ, setTopZ] = useState(20);
   const [draggingId, setDraggingId] = useState(null);
   const [isTidy, setIsTidy] = useState(false);
+
+  // Sync positions whenever artworks are added/deleted via Admin
+  useEffect(() => {
+    setPositions((prev) => {
+      const next = { ...prev };
+      let changed = false;
+      artworks.forEach((art, idx) => {
+        if (!next[art.ch]) {
+          next[art.ch] = art.scatter
+            ? { ...art.scatter }
+            : { x: (idx % 3) * 31 + 5, y: (Math.floor(idx / 3) % 3) * 31 + 4, rot: 0, z: idx + 1 };
+          changed = true;
+        }
+      });
+      return changed ? next : prev;
+    });
+  }, [artworks]);
 
   function handlePointerDown(e, art) {
     if (e.button !== 0 && e.pointerType === "mouse") return;
@@ -206,7 +224,7 @@ export default function DeskScatterView({ artworks, onInspect, onTap }) {
         </div>
 
         {artworks.map((art) => {
-          const pos = positions[art.ch];
+          const pos = positions[art.ch] || art.scatter || { x: 10, y: 10, rot: 0, z: 1 };
           const isDragging = draggingId === art.ch;
 
           return (
@@ -244,7 +262,7 @@ export default function DeskScatterView({ artworks, onInspect, onTap }) {
                 style={{ background: "#f2ece1" }}
               >
                 <img
-                  src={`${import.meta.env.BASE_URL}${art.imageUrl}`}
+                  src={resolveImageUrl(art.imageUrl)}
                   alt={`${art.title} — ${art.medium}`}
                   draggable={false}
                   className="w-full h-full object-contain p-1 transition-transform duration-500 group-hover:scale-[1.03]"
@@ -304,7 +322,7 @@ export default function DeskScatterView({ artworks, onInspect, onTap }) {
                 style={{ background: "#f2ece1" }}
               >
                 <img
-                  src={`${import.meta.env.BASE_URL}${art.imageUrl}`}
+                  src={resolveImageUrl(art.imageUrl)}
                   alt={art.title}
                   className="w-full h-full object-contain p-1"
                 />

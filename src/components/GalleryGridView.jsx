@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { CATEGORIES } from "../data/portfolio.js";
+import { useMemo, useState } from "react";
+import { resolveImageUrl } from "../utils/api.js";
 
 function TiltGalleryCard({ artwork, onInspect }) {
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
@@ -36,7 +36,7 @@ function TiltGalleryCard({ artwork, onInspect }) {
         <div className="corner-mount corner-mount-br" aria-hidden="true" />
 
         <img
-          src={`${import.meta.env.BASE_URL}${artwork.imageUrl}`}
+          src={resolveImageUrl(artwork.imageUrl)}
           alt={`${artwork.title} — ${artwork.medium}`}
           className="w-full h-full object-contain p-3 transition-transform duration-500 group-hover:scale-105"
         />
@@ -88,6 +88,11 @@ function TiltGalleryCard({ artwork, onInspect }) {
 export default function GalleryGridView({ artworks, onInspect, onTap }) {
   const [selectedCategory, setSelectedCategory] = useState("All");
 
+  const categories = useMemo(
+    () => ["All", ...Array.from(new Set(artworks.map((a) => a.category)))],
+    [artworks]
+  );
+
   const filtered =
     selectedCategory === "All"
       ? artworks
@@ -98,7 +103,7 @@ export default function GalleryGridView({ artworks, onInspect, onTap }) {
       {/* Category Filter Strip */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
         <div className="flex flex-nowrap sm:flex-wrap gap-1.5 overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 pb-0.5 sm:pb-0">
-          {CATEGORIES.map((category) => {
+          {categories.map((category) => {
             const active = selectedCategory === category;
             return (
               <button

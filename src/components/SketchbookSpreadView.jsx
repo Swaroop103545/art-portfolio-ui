@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { resolveImageUrl } from "../utils/api.js";
 
 const FLIP_DURATION_MS = 820;
 
@@ -30,7 +31,7 @@ function LeftArtworkPage({ artwork, totalCount, onInspect, roundedClass = "" }) 
         <div className="corner-mount corner-mount-br" aria-hidden="true" />
 
         <img
-          src={`${import.meta.env.BASE_URL}${artwork.imageUrl}`}
+          src={resolveImageUrl(artwork.imageUrl)}
           alt={`${artwork.title} — ${artwork.medium}`}
           className="w-full h-full object-contain p-3 transition-transform duration-500 group-hover:scale-105"
         />
@@ -186,6 +187,14 @@ export default function SketchbookSpreadView({
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
   }, []);
+
+  // Open on the newest/first spread whenever the leading plate changes
+  const firstCh = artworks[0]?.ch;
+  useEffect(() => {
+    clearTimeout(flipTimerRef.current);
+    setFlip(null);
+    setIndex(0);
+  }, [firstCh]);
 
   useEffect(() => {
     return () => clearTimeout(flipTimerRef.current);
@@ -467,7 +476,7 @@ export default function SketchbookSpreadView({
               }}
             >
               <img
-                src={`${import.meta.env.BASE_URL}${art.imageUrl}`}
+                src={resolveImageUrl(art.imageUrl)}
                 alt={art.title}
                 className="w-10 h-10 rounded-md object-cover bg-[#efe8da]"
               />
