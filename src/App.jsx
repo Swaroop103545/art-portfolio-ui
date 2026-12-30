@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import AboutAtelier from "./components/AboutAtelier.jsx";
+import AdminPanel from "./components/AdminPanel.jsx";
 import ArtworkLightbox from "./components/ArtworkLightbox.jsx";
 import CommissionStudio from "./components/CommissionStudio.jsx";
 import DeskScatterView from "./components/DeskScatterView.jsx";
@@ -8,6 +9,7 @@ import SketchbookSpreadView from "./components/SketchbookSpreadView.jsx";
 import StudioFooter from "./components/StudioFooter.jsx";
 import StudioHeader from "./components/StudioHeader.jsx";
 import { ARTIST, ARTWORKS, LIGHTING_THEMES } from "./data/portfolio.js";
+import { fetchPublicArtworks } from "./utils/api.js";
 import { playPaperFlip, playSoftTap } from "./utils/audio.js";
 
 const VIEW_MODES = [
@@ -21,10 +23,46 @@ export default function App() {
   const [viewMode, setViewMode] = useState("desk");
   const [isMuted, setIsMuted] = useState(false);
   const [inspectedArtwork, setInspectedArtwork] = useState(null);
+  const [artworks, setArtworks] = useState(ARTWORKS);
+  const [isAdminRoute, setIsAdminRoute] = useState(
+    () => window.location.pathname.replace(/\/+$/, "") === "/admin"
+  );
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
   }, [theme]);
+
+  useEffect(() => {
+    function handlePopState() {
+      setIsAdminRoute(
+        window.location.pathname.replace(/\/+$/, "") === "/admin"
+      );
+    }
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetchPublicArtworks()
+      .then((list) => {
+        if (active && Array.isArray(list) && list.length > 0) {
+          setArtworks(list);
+        }
+      })
+      .catch(() => {
+        // Fallback silently to bundled static ARTWORKS if neither API nor artworks.json is reachable
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const navigateTo = useCallback((path) => {
+    window.history.pushState({}, "", path);
+    setIsAdminRoute(path.replace(/\/+$/, "") === "/admin");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
 
   const handleTap = useCallback(
     (pitch) => playSoftTap(isMuted, pitch),
@@ -69,6 +107,16 @@ export default function App() {
     },
     [isMuted]
   );
+
+  if (isAdminRoute) {
+    return (
+      <AdminPanel
+        artist={ARTIST}
+        onBackToGallery={() => navigateTo("/")}
+        onArtworksChanged={(list) => setArtworks(list)}
+      />
+    );
+  }
 
   return (
     <div className="relative min-h-screen flex flex-col">
@@ -124,7 +172,7 @@ export default function App() {
               <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5">
                 <button
                   type="button"
-                  onClick={() => handleInspect(ARTWORKS[0])}
+                  onClick={() => artworks[0] && handleInspect(artworks[0])}
                   className="px-4 sm:px-5 py-3 sm:py-2.5 rounded-full text-[11px] sm:text-xs font-mono-atelier uppercase tracking-wider cursor-pointer transition hover:opacity-90 text-center whitespace-nowrap"
                   style={{ background: "var(--accent)", color: "#fffaf2" }}
                 >
@@ -159,7 +207,17 @@ export default function App() {
             <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1.5">
               {VIEW_MODES.map((mode) => {
                 const active = viewMode === mode.id;
-                return (
+                if (isAdminRoute) {
+    return (
+      <AdminPanel
+        artist={ARTIST}
+        onBackToGallery={() => navigateTo("/")}
+        onArtworksChanged={(list) => setArtworks(list)}
+      />
+    );
+  }
+
+  return (
                   <button
                     key={mode.id}
                     type="button"
@@ -183,7 +241,7 @@ export default function App() {
               className="font-mono-atelier text-[10px] sm:text-[11px] uppercase tracking-[0.18em] text-center sm:text-right"
               style={{ color: "var(--ink-muted)" }}
             >
-              Archive • 01 — {String(ARTWORKS.length).padStart(2, "0")}
+              Archive • 01 — {String(artworks.length).padStart(2, "0")}
             </div>
           </div>
 
@@ -191,19 +249,19 @@ export default function App() {
           <div key={viewMode} className="page-turn-enter">
             {viewMode === "desk" ? (
               <DeskScatterView
-                artworks={ARTWORKS}
+                artworks={artworks}
                 onInspect={handleInspect}
                 onTap={handleTap}
               />
             ) : viewMode === "gallery" ? (
               <GalleryGridView
-                artworks={ARTWORKS}
+                artworks={artworks}
                 onInspect={handleInspect}
                 onTap={handleTap}
               />
             ) : (
               <SketchbookSpreadView
-                artworks={ARTWORKS}
+                artworks={artworks}
                 keyboardDisabled={Boolean(inspectedArtwork)}
                 onInspect={handleInspect}
                 onPageFlip={handlePageFlip}
@@ -215,7 +273,7 @@ export default function App() {
         {/* Artist Story Spread */}
         <AboutAtelier
           artist={ARTIST}
-          artworkCount={ARTWORKS.length}
+          artworkCount={artworks.length}
           onJumpTo={handleJumpTo}
         />
 
@@ -223,11 +281,15 @@ export default function App() {
         <CommissionStudio artist={ARTIST} onTap={handleTap} />
       </main>
 
-      <StudioFooter artist={ARTIST} artworkCount={ARTWORKS.length} />
+      <StudioFooter
+        artist={ARTIST}
+        artworkCount={artworks.length}
+        onOpenAdmin={() => navigateTo("/admin")}
+      />
 
       {/* Full-Screen Brass Magnifying Loupe Lightbox */}
       <ArtworkLightbox
-        artworks={ARTWORKS}
+        artworks={artworks}
         artwork={inspectedArtwork}
         onClose={() => {
           playSoftTap(isMuted, 360);

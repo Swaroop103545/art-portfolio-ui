@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { PAPER_FILTERS } from "../data/portfolio.js";
+import { resolveImageUrl } from "../utils/api.js";
 
 const LOUPE_SIZE = 180;
 const ZOOM = 2.45;
@@ -69,7 +70,7 @@ export default function ArtworkLightbox({
 
   if (!artwork) return null;
 
-  const imgSrc = `${import.meta.env.BASE_URL}${artwork.imageUrl}`;
+  const imgSrc = resolveImageUrl(artwork.imageUrl);
 
   function handlePointerMove(e) {
     if (!loupeEnabled || !imgRef.current || !stageRef.current) return;
